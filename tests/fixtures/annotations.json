@@ -1,0 +1,11 @@
+{
+  "astronaut": { "width": 512, "height": 512, "faces": [ { "x": 175, "y": 65, "width": 100, "height": 115 } ] },
+  "crew": { "width": 1041, "height": 679, "faces": [
+    { "x": 428, "y": 98, "width": 80, "height": 82 },
+    { "x": 489, "y": 194, "width": 88, "height": 110 },
+    { "x": 300, "y": 323, "width": 108, "height": 127 },
+    { "x": 721, "y": 282, "width": 94, "height": 113 },
+    { "x": 553, "y": 410, "width": 117, "height": 140 }
+  ] },
+  "no-face": { "width": 640, "height": 480, "faces": [] }
+}
