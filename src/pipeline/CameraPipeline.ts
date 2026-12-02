@@ -1,4 +1,4 @@
-import { openCamera, cameraError, type CameraSource } from '../sources/camera';
+import { boundedCameraSize, openCamera, cameraError, type CameraSource } from '../sources/camera';
 import { WorkerFaceDetector } from '../vision/WorkerFaceDetector';
 import type { Detector } from '../vision/types';
 import { MaskTracker } from '../tracking/MaskTracker';
@@ -83,8 +83,7 @@ export class CameraPipeline {
     }
     this.lastFrameAt = capturedAt;
     this.previousMediaTime = video.currentTime;
-    const scale = Math.min(1, 1280 / video.videoWidth, 720 / video.videoHeight);
-    const width = Math.max(1, Math.round(video.videoWidth * scale)), height = Math.max(1, Math.round(video.videoHeight * scale));
+    const { width, height } = boundedCameraSize(video.videoWidth, video.videoHeight);
     let source: ImageBitmap | undefined, transferred: ImageBitmap | undefined, rendered: HTMLCanvasElement | undefined;
     try {
       const dimensions = `${width}x${height}`;

@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import type { Detection, Detector } from '../vision/types';
 
 const mocks = vi.hoisted(() => ({ openCamera: vi.fn(), render: vi.fn(), encode: vi.fn() }));
-vi.mock('../sources/camera', () => ({ openCamera: mocks.openCamera, cameraError: (error: Error) => error.message }));
+vi.mock('../sources/camera', async importOriginal => {
+  const actual = await importOriginal<typeof import('../sources/camera')>();
+  return { ...actual, openCamera: mocks.openCamera, cameraError: (error: Error) => error.message };
+});
 vi.mock('../rendering/BlurRenderer', () => ({ renderBlurredFrame: mocks.render, encodePNG: mocks.encode, supportsCanvasBlur: () => true }));
 import { CameraPipeline, type CameraMetrics } from './CameraPipeline';
 

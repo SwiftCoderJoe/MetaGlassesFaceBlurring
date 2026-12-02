@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bestMatch, distance, EMBEDDING_SIZE } from './matching';
 import { FaceRegistry, MAX_SYNC_AGE_MS, MemoryStorage } from './FaceRegistry';
 import type { ReportedStatus } from './RegistrationClient';
 import { eyeAngle } from './FaceEmbedder';
+import { faceSample, SampleError } from './enroll';
 import { RegisteredFacePolicy } from '../policies/IdentityPolicy';
 import type { Embedder } from './FaceEmbedder';
-import type { Face } from '../vision/types';
+import type { Detector, Face } from '../vision/types';
 
 // Unit vector along one axis: distinct axes are sqrt(2) apart, identical ones 0.
 const vector = (axis: number, scale = 1) => { const value = new Float32Array(EMBEDDING_SIZE); value[axis] = scale; return value; };
@@ -166,5 +167,36 @@ describe('face alignment', () => {
     expect(eyeAngle({ ...level, keypoints: [...level.keypoints!].reverse() }, 100, 100)).toBe(0);
     expect(eyeAngle({ ...level, keypoints: [{ x: 0.1, y: 0.1 }, { x: 0.11, y: 0.9 }] }, 100, 100)).toBeCloseTo(Math.PI / 4);
     expect(eyeAngle({ ...level, keypoints: undefined }, 100, 100)).toBe(0);
+  });
+});
+
+describe('enrollment sampling', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const bitmap = { width: 1280, height: 720 } as unknown as ImageBitmap;
+  const makeDetector = (faces: Face[]): Detector => ({
+    initialize: vi.fn().mockResolvedValue(undefined),
+    detect: vi.fn().mockResolvedValue({ frameId: 3, faces, inferenceMs: 5 }),
+    dispose: vi.fn(),
+  });
+
+  it('embeds a single clear aligned face and forwards timestamp', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async s => s));
+    const expected = vector(0);
+    const detector = makeDetector([face(0.2, 0.2)]);
+    const embedder: Embedder = { embed: vi.fn().mockResolvedValue(expected) };
+    await expect(faceSample(bitmap, detector, embedder, 3, 450)).resolves.toBe(expected);
+    expect(detector.detect).toHaveBeenCalledWith(bitmap, 3, 450);
+    expect(embedder.embed).toHaveBeenCalledWith(bitmap, expect.objectContaining({ confidence: 0.9 }));
+  });
+
+  it('rejects empty, multi-face, unaligned, and small samples', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async s => s));
+    const embedder: Embedder = { embed: vi.fn() };
+    await expect(faceSample(bitmap, makeDetector([]), embedder, 3)).rejects.toThrow(SampleError);
+    await expect(faceSample(bitmap, makeDetector([face(0.1), face(0.6)]), embedder, 3)).rejects.toThrow('More than one face');
+    await expect(faceSample(bitmap, makeDetector([face(0.2, 0.2, false)]), embedder, 3)).rejects.toThrow('aligned');
+    await expect(faceSample(bitmap, makeDetector([face(0.2, 0.05)]), embedder, 3)).rejects.toThrow('too small');
+    expect(embedder.embed).not.toHaveBeenCalled();
   });
 });

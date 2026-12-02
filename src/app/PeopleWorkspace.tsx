@@ -3,7 +3,7 @@ import type { FaceRegistry, RegisteredPerson } from '../identity/FaceRegistry';
 import { sharedEmbedder } from '../identity/FaceEmbedder';
 import { faceSample, SampleError } from '../identity/enroll';
 import { decodeImage } from '../sources/image';
-import { openCamera, cameraError, type CameraSource } from '../sources/camera';
+import { boundedCameraSize, openCamera, cameraError, type CameraSource } from '../sources/camera';
 import { WorkerFaceDetector } from '../vision/WorkerFaceDetector';
 import { consentUrl } from '../identity/RegistrationClient';
 
@@ -19,17 +19,21 @@ export default function PeopleWorkspace({ registry, people, syncNotice }: { regi
   const fileInput = useRef<HTMLInputElement>(null);
   const videoHost = useRef<HTMLDivElement>(null);
   const camera = useRef<{ source: CameraSource; abort: AbortController } | null>(null);
-  const detector = useRef<WorkerFaceDetector | null>(null);
+  const detector = useRef<{ mode: 'IMAGE' | 'VIDEO'; instance: WorkerFaceDetector } | null>(null);
   const frameId = useRef(0);
 
-  async function getDetector() {
+  async function getDetector(mode: 'IMAGE' | 'VIDEO') {
+    if (detector.current && detector.current.mode !== mode) {
+      detector.current.instance.dispose();
+      detector.current = null;
+    }
     if (!detector.current) {
-      const created = new WorkerFaceDetector('IMAGE');
-      detector.current = created;
+      const created = new WorkerFaceDetector(mode);
+      detector.current = { mode, instance: created };
       try { await created.initialize(); }
       catch (error) { created.dispose(); detector.current = null; throw error; }
     }
-    return detector.current;
+    return detector.current.instance;
   }
 
   function stopCamera() {
@@ -40,10 +44,10 @@ export default function PeopleWorkspace({ registry, people, syncNotice }: { regi
   // Face samples exist only in memory until the registration is saved.
   function resetForm() { setName(''); setSamples([]); stopCamera(); }
 
-  useEffect(() => () => { stopCamera(); detector.current?.dispose(); }, []);
+  useEffect(() => () => { stopCamera(); detector.current?.instance.dispose(); }, []);
 
-  async function addSample(bitmap: ImageBitmap) {
-    const sample = await faceSample(bitmap, await getDetector(), sharedEmbedder, ++frameId.current);
+  async function addSample(bitmap: ImageBitmap, mode: 'IMAGE' | 'VIDEO', timestamp?: number) {
+    const sample = await faceSample(bitmap, await getDetector(mode), sharedEmbedder, ++frameId.current, timestamp);
     setSamples(current => [...current, sample]);
   }
 
@@ -52,7 +56,7 @@ export default function PeopleWorkspace({ registry, people, syncNotice }: { regi
     try { setStatus((await action()) ?? ''); }
     catch (error) {
       // A failed worker cannot be reused; start a fresh one for the next sample.
-      if (!(error instanceof SampleError)) { detector.current?.dispose(); detector.current = null; }
+      if (!(error instanceof SampleError)) { detector.current?.instance.dispose(); detector.current = null; }
       setStatus(''); setError(error instanceof Error ? error.message : 'The face sample could not be added.');
     } finally { setBusy(false); }
   }
@@ -64,7 +68,7 @@ export default function PeopleWorkspace({ registry, people, syncNotice }: { regi
     void run('Reading face samples locally…', async () => {
       for (const file of files) {
         const bitmap = await decodeImage(file);
-        try { await addSample(bitmap); } finally { bitmap.close(); }
+        try { await addSample(bitmap, 'IMAGE'); } finally { bitmap.close(); }
       }
     });
   }
@@ -89,12 +93,17 @@ export default function PeopleWorkspace({ registry, people, syncNotice }: { regi
     if (!active) return;
     void run('Capturing face sample…', async () => {
       const { video } = active.source;
+      if (!video.videoWidth || !video.videoHeight) throw new Error('The camera did not provide a readable video frame.');
+      const capturedAt = performance.now();
+      const { width, height } = boundedCameraSize(video.videoWidth, video.videoHeight);
       const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      canvas.width = width; canvas.height = height;
       try {
-        canvas.getContext('2d')!.drawImage(video, 0, 0);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas processing is unavailable.');
+        context.drawImage(video, 0, 0, width, height);
         const bitmap = await createImageBitmap(canvas);
-        try { await addSample(bitmap); } finally { bitmap.close(); }
+        try { await addSample(bitmap, 'VIDEO', capturedAt); } finally { bitmap.close(); }
       } finally { canvas.width = 0; }
     });
   }

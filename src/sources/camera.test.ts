@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cameraError, openCamera } from './camera';
+import { boundedCameraSize, cameraError, openCamera } from './camera';
 
 class FakeVideo extends EventTarget {
   muted = false;
@@ -67,5 +67,11 @@ describe('camera acquisition and release', () => {
     vi.stubGlobal('isSecureContext', false);
     await expect(openCamera(new AbortController().signal)).rejects.toThrow('HTTPS');
     expect(getUserMedia).not.toHaveBeenCalled();
+  });
+  it('bounds camera capture dimensions to 1280x720 without upscaling', () => {
+    expect(boundedCameraSize(640, 480)).toEqual({ width: 640, height: 480 });
+    expect(boundedCameraSize(1280, 720)).toEqual({ width: 1280, height: 720 });
+    expect(boundedCameraSize(1920, 1080)).toEqual({ width: 1280, height: 720 });
+    expect(boundedCameraSize(1080, 1920)).toEqual({ width: 405, height: 720 });
   });
 });

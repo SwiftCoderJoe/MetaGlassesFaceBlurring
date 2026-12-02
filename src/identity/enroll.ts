@@ -8,9 +8,9 @@ export class SampleError extends Error {}
 
 // Build one face descriptor for registration. Exactly one clear face must be
 // visible, so a bystander can never be enrolled by accident.
-export async function faceSample(source: ImageBitmap, detector: Detector, embedder: Embedder, frameId: number): Promise<Float32Array> {
+export async function faceSample(source: ImageBitmap, detector: Detector, embedder: Embedder, frameId: number, timestamp?: number): Promise<Float32Array> {
   const transferred = await createImageBitmap(source);
-  const result = await detector.detect(transferred, frameId);
+  const result = await detector.detect(transferred, frameId, timestamp);
   if (result.faces.length === 0) throw new SampleError('No face was found. Use a clear, front-facing picture.');
   if (result.faces.length > 1) throw new SampleError('More than one face was found. Only the person being registered should be in the picture.');
   const [face] = result.faces;

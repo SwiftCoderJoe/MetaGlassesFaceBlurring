@@ -101,3 +101,44 @@ test('the wearer can withdraw a registration, and it persists across reloads unt
   await expect(consent.getByTestId('registration-status')).toContainText('Ended');
   await expect(consent.getByRole('button', { name: /Approve/ })).toHaveCount(0);
 });
+
+test('camera enrollment uses single-pass video detection on 16:9 streams without crop false positives', async ({ page }) => {
+  test.setTimeout(120000);
+  const crewBytes = await readFile('tests/fixtures/crew-original.jpg');
+  const crewUrl = `data:image/jpeg;base64,${crewBytes.toString('base64')}`;
+
+  await page.addInitScript(({ crewUrl }) => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      const image = new Image(); image.src = crewUrl; await image.decode();
+      // 1280x720 (16:9) single-person crop that triggers a false positive in IMAGE mode's 65% left crop.
+      const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720;
+      const context = canvas.getContext('2d')!;
+      const scale = 300 / 220;
+      const dw = 185 * scale, dh = 220 * scale;
+      const draw = () => {
+        context.fillStyle = '#334'; context.fillRect(0, 0, 1280, 720);
+        context.drawImage(image, 520, 380, 185, 220, (1280 - dw) / 2, (720 - dh) / 2, dw, dh);
+      };
+      draw();
+      const stream = canvas.captureStream(30);
+      const interval = setInterval(draw, 33);
+      const track = stream.getVideoTracks()[0]; const stop = track.stop.bind(track);
+      track.stop = () => { clearInterval(interval); stop(); };
+      return stream;
+    } });
+  }, { crewUrl });
+
+  await page.goto('/');
+  await peopleTab(page).click();
+  await page.getByTestId('enroll-input').setInputFiles('tests/fixtures/wide.png');
+  await expect(page.getByRole('alert')).toContainText('More than one face');
+  await page.getByLabel('Name').fill('Astronaut');
+  await page.getByRole('button', { name: 'Use camera' }).click();
+  await expect(page.getByRole('button', { name: 'Capture sample' })).toBeVisible();
+  await page.getByRole('button', { name: 'Capture sample' }).click();
+  await expect(page.getByText(/Face samples \(1/)).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Request consent' }).click();
+  await expect(status(page)).toContainText('Send Astronaut their consent link');
+  await expect(page.getByTestId('status-Astronaut')).toHaveText('Waiting for approval');
+});

@@ -4,6 +4,14 @@ export interface CameraSource {
   close(): void;
 }
 
+export const MAX_CAMERA_WIDTH = 1280;
+export const MAX_CAMERA_HEIGHT = 720;
+
+export function boundedCameraSize(videoWidth: number, videoHeight: number): { width: number; height: number } {
+  const scale = Math.min(1, MAX_CAMERA_WIDTH / videoWidth, MAX_CAMERA_HEIGHT / videoHeight);
+  return { width: Math.max(1, Math.round(videoWidth * scale)), height: Math.max(1, Math.round(videoHeight * scale)) };
+}
+
 export function cameraError(error: unknown): string {
   if (error instanceof DOMException) {
     switch (error.name) {
@@ -32,7 +40,7 @@ export async function openCamera(signal: AbortSignal, deviceId?: string): Promis
       const cancelled = () => reject(signal.reason);
       signal.addEventListener('abort', cancelled, { once: true });
       navigator.mediaDevices.getUserMedia({ audio: false, video: {
-        width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 },
+        width: { ideal: MAX_CAMERA_WIDTH }, height: { ideal: MAX_CAMERA_HEIGHT }, frameRate: { ideal: 30, max: 30 },
         ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
       } }).then(value => {
         signal.removeEventListener('abort', cancelled);
