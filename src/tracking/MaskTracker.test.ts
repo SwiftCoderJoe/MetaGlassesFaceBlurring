@@ -35,6 +35,14 @@ describe('temporary mask retention', () => {
     tracker.reset();
     expect(tracker.update([], 0)).toEqual([]);
   });
+  it('links masks to the detections that updated them this frame', () => {
+    const tracker = new MaskTracker();
+    tracker.update([face(), face(0.7)], 0);
+    const masks = tracker.update([face(0.71)], 100);
+    expect(masks.find(mask => mask.box.x >= 0.7)?.current).toBe(0);
+    expect(masks.find(mask => mask.box.x < 0.7)?.current).toBeUndefined();
+    expect(tracker.update([], 100).every(mask => mask.current === undefined)).toBe(true);
+  });
   it('rejects invalid and out-of-order geometry', () => {
     const tracker = new MaskTracker();
     tracker.update([], 200);

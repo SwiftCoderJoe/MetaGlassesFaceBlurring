@@ -11,6 +11,10 @@ MediaPipe Tasks Vision 1.2.3 and the BlazeFace full-range and short-range models
 
 The provided JavaScript and WASM runtime files and model weights are copied unchanged. `public/vision-worker.js` is application code using those APIs. The short-range model is included for reproducible comparisons; the application selects full-range.
 
+## face-api and TensorFlow.js
+
+`@vladmandic/face-api` 1.7.15 is distributed under the MIT License (`public/licenses/FACE-API-MIT.txt`). Its bundle includes TensorFlow.js (Apache License 2.0). The face recognition weights in `public/models/face-recognition/` are face-api's port of the dlib ResNet face descriptor model, which dlib released into the public domain; SHA-256 values are recorded in `public/models/manifest.json`.
+
 ## React
 
 React and React DOM are Copyright (c) Meta Platforms, Inc. and affiliates, distributed under the MIT License. License text is included in `public/licenses/REACT-MIT.txt` and `public/licenses/REACT-DOM-MIT.txt`.

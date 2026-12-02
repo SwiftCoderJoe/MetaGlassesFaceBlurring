@@ -52,6 +52,10 @@ self.onmessage = async ({ data }) => {
         candidates.push({
           box: { x: (offsetX + box.originX) / bitmap.width, y: (offsetY + box.originY) / bitmap.height, width: box.width / bitmap.width, height: box.height / bitmap.height },
           confidence: face.categories[0]?.score ?? 0,
+          // MediaPipe keypoints are normalized to the image passed to the model (possibly a crop).
+          keypoints: (face.keypoints ?? []).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y)).map(point => ({
+            x: (offsetX + point.x * image.width) / bitmap.width, y: (offsetY + point.y * image.height) / bitmap.height,
+          })),
         });
         }
       };

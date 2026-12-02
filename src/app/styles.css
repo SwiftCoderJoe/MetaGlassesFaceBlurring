@@ -119,3 +119,36 @@ h3 { margin: 24px 0 8px; font-size: 13px; font-weight: 600; }
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .source-tabs { margin-bottom: 20px; }
 }
+
+/* Registered people */
+.field-label { display: block; margin-bottom: 6px; }
+.text-input { display: block; width: 100%; margin-bottom: 12px; padding: 8px; border: 1px solid #bbb; border-radius: 3px; }
+.consent { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; }
+.consent input { margin-top: 2px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.enroll-preview { margin-top: 12px; }
+.enroll-video { display: block; width: 100%; border: 1px solid #ccc; transform: scaleX(-1); }
+button.primary { margin-top: 16px; width: 100%; border-color: #333; background: #333; color: #fff; }
+button.primary:hover:not(:disabled) { background: #111; }
+button.primary:disabled { background: #ddd; border-color: #bbb; color: #888; }
+.empty-state.padded { padding: 24px 16px; }
+.people-list { list-style: none; margin: 0; padding: 0; }
+.people-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #eee; }
+.people-list li > div { display: flex; flex-direction: column; gap: 2px; }
+
+/* Consent page */
+.consent-page { max-width: 640px; }
+.consent-intro { font-size: 15px; line-height: 1.5; }
+.consent-facts { padding-left: 20px; line-height: 1.6; color: #444; }
+.consent-card { margin: 20px 0; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 16px; }
+.consent-actions button.primary { margin-top: 0; width: auto; }
+.consent-actions .input-hint { flex-basis: 100%; }
+.consent-notice:empty { display: none; }
+.consent-notice { margin: 12px 0; padding: 10px 12px; background: #f2f7f2; border: 1px solid #b9d3b9; }
+.consent-saved { margin-top: 28px; }
+.consent-saved h2 { margin-bottom: 8px; }
+.status-badge { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; font-size: 11px; background: #eee; color: #444; }
+.status-badge.active { background: #e3f1e3; color: #225522; }
+.consent-link { display: flex; gap: 6px; margin-top: 6px; }
+.consent-link input { flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; border: 1px solid #ccc; border-radius: 3px; }

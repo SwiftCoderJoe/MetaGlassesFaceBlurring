@@ -17,6 +17,18 @@ For live capture, choose **Live camera**, select a camera, and click **Start cam
 
 The input limit is 20 MB, 12 megapixels, and 8,192 pixels on either side. JPEG EXIF orientation is applied. Transparent inputs are flattened onto white, and export creates a fresh PNG without the original metadata. Your original file is unchanged. Animated formats beyond the first decoded frame are not a video-processing feature.
 
+## Registered people and consent
+
+Open **Registered people**, enter a name, and add face samples from photos or the camera. Each sample must contain exactly one clear face. **Request consent** creates a *pending* registration and a consent link to send to that person. They stay blurred until they open the link and approve it.
+
+The consent page (`consent.html`) stands in for the platform's own site. The person can approve or decline there, and later revoke from the same page without involving the wearer. Their browser creates the revocation secret, so the wearer never holds it. The wearer can also **Remove** someone at any time.
+
+This follows the local-cloud hybrid design. The simulated service at `/api/registrations` (`server/`, part of the Vite dev/preview server, saved to `.data/registrations.json`) stores only a registration ID, its status, timestamps, and hashes of the secrets. Names and face descriptors stay on the wearer's device in IndexedDB. The device syncs every 5 seconds. Revoked, declined, expired (pending for over 24 hours), and unknown registrations have their face data deleted from the device. If the device has not synced in the last 60 seconds, it exempts no one and blurs everyone until it reconnects.
+
+Face descriptors are 128-number vectors from face-api's port of the dlib ResNet model. Matching uses a strict Euclidean threshold of 0.45, below the usual 0.6, because a false match would leave a non-consenting person visible. Unknown faces stay blurred, as do faces that are too small, lack eye keypoints, fail recognition, or exceed the per-frame budget of 4. A face that disappears briefly is blurred during the 300 ms retention period, even if it is registered. The recognition model loads only once someone is registered.
+
+Demo limits: there are no accounts, so whoever holds the consent link can approve, including the wearer. A real platform would deliver the link to the person's verified account. Stored descriptors are not yet encrypted at rest. The static production build does not include the service; use `npm run dev` or `npm run preview`.
+
 ## Implemented milestones
 
 1. **Vision validation:** pinned MediaPipe Tasks Vision 1.2.3 and BlazeFace full-range model version 1; worker-based inference; CPU/GPU and IMAGE/VIDEO comparisons with real images and annotated face regions.
@@ -67,8 +79,11 @@ See [the validation report](docs/VALIDATION.md) and [the implementation plan](do
 | `src/sources/camera.ts` | Video-only camera acquisition, late-grant cancellation, source release |
 | `src/vision/` | Typed worker adapter and normalized face-region contracts |
 | `public/vision-worker.js` | Classic worker, MediaPipe model lifecycle, overlapping crops, conservative duplicate merging |
-| `src/policies/BlurAllPolicy.ts` | Select every face for blur; later identity exemptions belong here |
-| `src/tracking/MaskTracker.ts` | Temporary geometric association and 300 ms mask retention |
+| `src/policies/IdentityPolicy.ts` | Blur everyone, or blur everyone except confident matches to registered people |
+| `src/identity/` | Aligned face crops, descriptors, matching, on-device registry with status sync, enrollment samples, service client |
+| `src/consent/`, `consent.html` | The registered person's approve / decline / revoke page |
+| `server/` | Simulated registration service (IDs, statuses, secret hashes only) and its Vite middleware |
+| `src/tracking/MaskTracker.ts` | Temporary geometric association and 300 ms mask retention; links masks to the current detection so identity decisions apply per frame |
 | `src/rendering/` | Padded geometry, pixel-tested native blur, bounded separable Gaussian fallback, PNG encoding |
 | `src/pipeline/processImage.ts` | Own immutable source pixels, cancellation, matching detection results, cleanup |
 | `src/pipeline/CameraPipeline.ts` | One frame in flight, immutable snapshots, matched inference/rendering, failure cleanup, processed snapshots |
@@ -80,7 +95,7 @@ No inference service, account, API key, database, telemetry, or external font is
 
 ## Limits
 
-This is face detection and blurring, without identity recognition or registration. Detection can miss faces, especially small, obscured, rotated, or distant faces. Blur does not guarantee anonymity; clothing, context, names, and other details remain visible. Review every result before sharing.
+Registration uses face recognition, but it has only been checked on the bundled samples, where registering a portrait leaves the five-person crew photo blurred. Real accuracy across people, lighting, and angles has not been measured, and neither has the frame-rate cost on the live camera. Detection can miss faces, especially small, obscured, rotated, or distant faces. Blur does not guarantee anonymity; clothing, context, names, and other details remain visible. Review every result before sharing.
 
 The smoke set contains two real source photos, a wider-scene derivative, and a uniform no-face control. Its successful results are not an independent accuracy benchmark or the 30-image evaluation planned for milestone 5.
 

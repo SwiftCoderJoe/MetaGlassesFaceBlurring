@@ -14,5 +14,19 @@
       "file": "blaze_face_short_range.tflite",
       "url": "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
     }
-  ]
+  ],
+  "recognition": {
+    "package": "@vladmandic/face-api@1.7.15",
+    "license": "MIT",
+    "files": [
+      {
+        "file": "face_recognition_model-weights_manifest.json",
+        "sha256": "cbaffa501b0b9275a12b63357a6843e7e30c054e1c9151e1a5f879b26e32986b"
+      },
+      {
+        "file": "face_recognition_model.bin",
+        "sha256": "b413e420d6840b2775fba32008db6f3cddb07d485967fb42cfcf379c16a8c589"
+      }
+    ]
+  }
 }

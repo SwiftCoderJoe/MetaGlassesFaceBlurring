@@ -105,7 +105,7 @@ test('stop while permission is pending releases a late stream without publicatio
 test('switching cameras and switching to images releases previous streams', async ({ page }) => {
   await syntheticCamera(page); await worker(page); await start(page);
   await expect(page.getByTestId('processed-camera')).toBeVisible();
-  await page.getByLabel('Camera', { exact: true }).selectOption('camera-b');
+  await page.getByRole('combobox', { name: 'Camera' }).selectOption('camera-b');
   await expect.poll(() => page.evaluate(() => window.cameraTest.requests.length)).toBe(2);
   expect(await page.evaluate(() => window.cameraTest.streams[0].getTracks()[0].readyState)).toBe('ended');
   expect(await page.evaluate(() => (window.cameraTest.requests[1].video as MediaTrackConstraints).deviceId)).toEqual({ exact: 'camera-b' });

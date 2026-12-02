@@ -29,5 +29,23 @@ for (const model of models) {
   }
   await writeFile(root + 'public/models/' + model.file, bytes);
 }
-await writeFile(root + 'public/models/manifest.json', JSON.stringify({ sdk: pkg.version, license: 'Apache-2.0', models }, null, 2) + '\n');
+// Face recognition (registered-people exemptions): face-api's port of the
+// dlib ResNet face descriptor model, copied from the pinned npm package.
+const faceApi = JSON.parse(await readFile(root + 'node_modules/@vladmandic/face-api/package.json'));
+if (faceApi.version !== '1.7.15') throw new Error('Unexpected face-api version; review model compatibility.');
+const recognition = [
+  { file: 'face_recognition_model-weights_manifest.json', sha256: 'cbaffa501b0b9275a12b63357a6843e7e30c054e1c9151e1a5f879b26e32986b' },
+  { file: 'face_recognition_model.bin', sha256: 'b413e420d6840b2775fba32008db6f3cddb07d485967fb42cfcf379c16a8c589' },
+];
+await mkdir(root + 'public/models/face-recognition', { recursive: true });
+for (const asset of recognition) {
+  const bytes = await readFile(root + 'node_modules/@vladmandic/face-api/model/' + asset.file);
+  if (createHash('sha256').update(bytes).digest('hex') !== asset.sha256) throw new Error(`Model checksum mismatch: ${asset.file}`);
+  await writeFile(root + 'public/models/face-recognition/' + asset.file, bytes);
+}
+await cp(root + 'node_modules/@vladmandic/face-api/LICENSE', root + 'public/licenses/FACE-API-MIT.txt');
+await writeFile(root + 'public/models/manifest.json', JSON.stringify({
+  sdk: pkg.version, license: 'Apache-2.0', models,
+  recognition: { package: `@vladmandic/face-api@${faceApi.version}`, license: 'MIT', files: recognition },
+}, null, 2) + '\n');
 console.log('Pinned model checksums verified; matching MediaPipe runtime copied.');

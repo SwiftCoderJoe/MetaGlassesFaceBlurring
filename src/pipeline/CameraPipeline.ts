@@ -2,11 +2,13 @@ import { openCamera, cameraError, type CameraSource } from '../sources/camera';
 import { WorkerFaceDetector } from '../vision/WorkerFaceDetector';
 import type { Detector } from '../vision/types';
 import { MaskTracker } from '../tracking/MaskTracker';
-import { blurAllPolicy } from '../policies/BlurAllPolicy';
+import { blurEveryone, type IdentityPolicy } from '../policies/IdentityPolicy';
 import { encodePNG, renderBlurredFrame, supportsCanvasBlur } from '../rendering/BlurRenderer';
 
 export interface CameraMetrics {
   faceCount: number;
+  // Registered people left unblurred in this frame.
+  visibleNames: string[];
   width: number;
   height: number;
   inferenceMs: number;
@@ -34,7 +36,7 @@ export class CameraPipeline {
   private detachTracks: (() => void)[] = [];
 
   constructor(private output: HTMLCanvasElement, private callbacks: CameraCallbacks,
-    createDetector: () => Detector = () => new WorkerFaceDetector('VIDEO', 5000)) {
+    createDetector: () => Detector = () => new WorkerFaceDetector('VIDEO', 5000), private policy: IdentityPolicy = blurEveryone) {
     this.detector = createDetector();
     this.clear();
   }
@@ -100,8 +102,12 @@ export class CameraPipeline {
       const result = await this.detector.detect(transferred, id, capturedAt);
       signal.throwIfAborted();
       if (result.frameId !== id) throw new Error('Face results do not match the captured frame.');
+      // Decide on this frame's own pixels and detections before rendering it.
+      const decisions = await this.policy.decide(source, result.faces);
+      signal.throwIfAborted();
       const masks = this.tracker.update(result.faces, capturedAt);
-      rendered = renderBlurredFrame(source, blurAllPolicy.select(masks)).canvas;
+      const blurred = masks.filter(mask => mask.current === undefined || !decisions[mask.current]?.exempt);
+      rendered = renderBlurredFrame(source, blurred).canvas;
       signal.throwIfAborted();
       const output = this.output.getContext('2d');
       if (!output) throw new Error('The processed preview is unavailable.');
@@ -112,7 +118,7 @@ export class CameraPipeline {
       const presentedAt = performance.now();
       const fps = this.previousPresentation === undefined ? 0 : 1000 / (presentedAt - this.previousPresentation);
       this.previousPresentation = presentedAt;
-      this.callbacks.onFrame({ faceCount: result.faces.length, width, height, inferenceMs: result.inferenceMs, latencyMs: presentedAt - capturedAt, fps });
+      this.callbacks.onFrame({ faceCount: result.faces.length, visibleNames: decisions.flatMap(decision => decision.exempt && decision.name ? [decision.name] : []), width, height, inferenceMs: result.inferenceMs, latencyMs: presentedAt - capturedAt, fps });
     } catch (error) { if (!signal.aborted) this.fail(error); }
     finally { source?.close(); transferred?.close(); if (rendered) rendered.width = 0; }
     if (!signal.aborted) this.schedule();

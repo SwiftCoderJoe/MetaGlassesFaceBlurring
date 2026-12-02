@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { CameraPipeline, type CameraMetrics } from '../pipeline/CameraPipeline';
+import type { IdentityPolicy } from '../policies/IdentityPolicy';
 
 type CameraState = 'stopped' | 'starting' | 'running' | 'paused' | 'error';
 
-export default function CameraWorkspace() {
+export default function CameraWorkspace({ policy }: { policy?: IdentityPolicy }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pipeline = useRef<CameraPipeline | null>(null);
   const snapshotUrl = useRef<string | null>(null);
@@ -43,7 +44,7 @@ export default function CameraWorkspace() {
       const active = new CameraPipeline(canvas.current!, {
         onFrame(value) { if (session.current === current) { setMetrics(value); setState('running'); } },
         onError(message) { if (session.current === current) { wanted.current = false; stop('error'); setError(message); } },
-      });
+      }, undefined, policy);
       pipeline.current = active;
       void active.start(selected.current || undefined).then(() => { if (session.current === current) void refreshDevices(); });
     } catch (error) { wanted.current = false; stop('error'); setError(error instanceof Error ? error.message : 'The camera could not start.'); }
@@ -102,7 +103,7 @@ export default function CameraWorkspace() {
       </div>
       {error && <div className="error-message" role="alert">{error}</div>}
       <div className="result-footer"><div className="result-info" role="status" aria-live="off">
-        {metrics && <><span>{metrics.faceCount} {metrics.faceCount === 1 ? 'face' : 'faces'} detected</span><span className="result-detail">{metrics.width} × {metrics.height} · {Math.round(metrics.fps)} FPS · {Math.round(metrics.latencyMs)} ms/frame</span></>}
+        {metrics && <><span>{metrics.faceCount} {metrics.faceCount === 1 ? 'face' : 'faces'} detected{metrics.visibleNames.length ? ` · visible: ${metrics.visibleNames.join(', ')}` : ''}</span><span className="result-detail">{metrics.width} × {metrics.height} · {Math.round(metrics.fps)} FPS · {Math.round(metrics.latencyMs)} ms/frame</span></>}
       </div><div className="output-actions">
         <button disabled={!metrics || saving} onClick={() => void takeSnapshot()}>{saving ? 'Preparing…' : 'Take snapshot'}</button>
         {snapshot && <a className="button" href={snapshot} download="camera-blurred.png">Download PNG</a>}

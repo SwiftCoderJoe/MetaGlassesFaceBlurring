@@ -52,6 +52,7 @@ export class WorkerFaceDetector implements Detector {
     for (const face of result.faces) {
       assertBox(face.box);
       if (!Number.isFinite(face.confidence) || face.confidence < 0 || face.confidence > 1) throw new Error('Invalid detection confidence.');
+      if (face.keypoints !== undefined && (!Array.isArray(face.keypoints) || !face.keypoints.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)))) throw new Error('Invalid face keypoints.');
     }
     if (!Number.isFinite(result.inferenceMs) || result.inferenceMs < 0) throw new Error('Invalid detection timing.');
     return result;

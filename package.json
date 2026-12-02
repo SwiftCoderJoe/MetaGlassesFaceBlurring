@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "assets": "node scripts/prepare-assets.mjs",
     "postinstall": "npm run assets",
@@ -16,6 +18,7 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",
+    "@vladmandic/face-api": "1.7.15",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
