@@ -5,21 +5,27 @@ import type { Face } from '../vision/types';
 const face = (x = 0.2, y = 0.3): Face => ({ box: { x, y, width: 0.2, height: 0.2 }, confidence: 0.9 });
 
 describe('temporary mask retention', () => {
-  it('covers the full current and previous face during motion', () => {
+  it('smooths small box jitter without accumulating old positions', () => {
     const tracker = new MaskTracker();
     tracker.update([face()], 100);
-    const masks = tracker.update([face(0.3)], 200);
+    const masks = tracker.update([face(0.21)], 200);
     expect(masks).toHaveLength(1);
-    expect(masks[0].box.x).toBe(0.2);
-    expect(masks[0].box.x + masks[0].box.width).toBe(0.5);
-    expect(tracker.update([], 400)).toHaveLength(1);
-    expect(tracker.update([], 501)).toEqual([]);
+    expect(masks[0].box.x).toBeCloseTo(0.205);
+    expect(masks[0].current).toBe(0);
+    expect(tracker.update([face(0.2)], 300)[0].box.x).toBeCloseTo(0.2025);
   });
-  it('expires old positions even while the same face remains visible', () => {
+  it('snaps to larger movements rather than stretching across previous positions', () => {
     const tracker = new MaskTracker();
-    tracker.update([face()], 0);
-    tracker.update([face(0.3)], 200);
-    expect(tracker.update([face(0.35)], 301)[0].box.x).toBe(0.3);
+    tracker.update([face()], 100);
+    const masks = tracker.update([face(0.31)], 200);
+    expect(masks).toHaveLength(1);
+    expect(masks[0].box.x).toBe(0.31);
+  });
+  it('retains the last observed box briefly after a detector miss', () => {
+    const tracker = new MaskTracker();
+    tracker.update([face(0.3)], 100);
+    expect(tracker.update([], 250)[0].box.x).toBe(0.3);
+    expect(tracker.update([], 251)).toEqual([]);
   });
   it('retains lost faces independently and allows new faces to enter', () => {
     const tracker = new MaskTracker();
