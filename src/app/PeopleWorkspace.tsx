@@ -155,7 +155,7 @@ export default function PeopleWorkspace({ registry, people, syncNotice }: { regi
     <section className="result-panel" aria-label="Registered people">
       <div className="result-header"><h2>Registered people</h2><span>{people.length}</span></div>
       {people.length === 0
-        ? <p className="empty-state padded">No one is registered. Every detected face is blurred.</p>
+        ? <p className="empty-state padded">No one is registered yet. Every detected face is blurred.</p>
         : <ul className="people-list">
           {people.map(person => <li key={person.id}>
             <div>

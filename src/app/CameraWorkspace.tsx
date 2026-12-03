@@ -96,7 +96,7 @@ export default function CameraWorkspace({ policy }: { policy?: IdentityPolicy })
       {state === 'stopped' || state === 'error' ? <button onClick={start}>Start camera</button> : <button onClick={() => { wanted.current = false; stop(); setError(''); }}>Stop camera</button>}
     </section>
     <section className="result-panel" aria-label="Camera workspace">
-      <div className="result-header"><h2>Processed preview</h2><span>{state === 'running' ? 'Live' : state === 'starting' ? 'Starting' : state === 'paused' ? 'Paused' : state === 'error' ? 'Error' : 'Stopped'}</span></div>
+      <div className="result-header"><h2>Processed preview</h2><span className={`state-pill state-${state}`}>{state === 'running' ? 'Live' : state === 'starting' ? 'Starting' : state === 'paused' ? 'Paused' : state === 'error' ? 'Error' : 'Stopped'}</span></div>
       <div className="preview" aria-busy={state === 'starting'}>
         <canvas ref={canvas} data-testid="processed-camera" aria-label="Processed camera preview" hidden={!metrics}/>
         {!metrics && <p className="empty-state">{state === 'starting' ? 'Starting camera… Allow camera access if prompted.' : state === 'paused' ? 'Camera paused while tab is hidden' : state === 'error' ? 'Camera unavailable' : 'Start camera to preview'}</p>}
