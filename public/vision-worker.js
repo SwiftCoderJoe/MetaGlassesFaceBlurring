@@ -32,7 +32,7 @@ self.onmessage = async ({ data }) => {
           delegate: data.delegate ?? 'CPU',
         },
         runningMode: mode,
-        minDetectionConfidence: 0.6,
+        minDetectionConfidence: 0.52,
         minSuppressionThreshold: 0.3,
       });
       self.postMessage({ id, type: 'ready', initMs: performance.now() - started });
