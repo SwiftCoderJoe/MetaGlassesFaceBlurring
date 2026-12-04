@@ -171,7 +171,7 @@ export default function PeopleWorkspace({ registry, people, syncNotice }: { regi
         </ul>}
       {error && <div className="error-message" role="alert">{error}</div>}
       <div className="result-footer"><div className="result-info" role="status" aria-live="polite">
-        <span>{status || syncNotice || 'Approved people stay visible in images and the live camera. Everyone else is blurred.'}</span>
+        <span>{status || syncNotice || 'Approved people stay visible in the live camera. Everyone else is blurred.'}</span>
       </div></div>
     </section>
   </div>;

@@ -70,9 +70,3 @@ export function renderBlurredFrame(source: ImageBitmap, faces: readonly Face[], 
 export function encodePNG(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('PNG export failed.')), 'image/png'));
 }
-
-export async function renderBlurred(source: ImageBitmap, faces: readonly Face[], strength = 1, forceFallback = false) {
-  const rendered = renderBlurredFrame(source, faces, strength, forceFallback);
-  try { return { blob: await encodePNG(rendered.canvas), renderer: rendered.renderer }; }
-  finally { rendered.canvas.width = 0; }
-}

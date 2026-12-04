@@ -92,7 +92,7 @@ export class RegistrationStore {
     if (!matches(secret.revokeToken, record.revokeTokenHash) && !matches(secret.deviceToken, record.deviceTokenHash)) throw new RegistrationError(403, 'You cannot revoke this registration.');
     if (record.status === 'pending' || record.status === 'active') {
       Object.assign(record, { status: 'revoked', endedAt: now });
-        this.save();
+      this.save();
     }
     return { status: record.status };
   }
