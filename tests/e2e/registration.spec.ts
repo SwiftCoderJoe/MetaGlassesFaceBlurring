@@ -1,18 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import sharp from 'sharp';
+import { BLURRED_PHOTO_DIFFERENCE, dataUrl, groupPath, MISSING_FACES, portraitPath, snapshotDifference, syntheticCamera } from './support';
 
 // Real detector and recognition models plus the simulated registration
-// service. The NASA portrait (Eileen Collins) is not in the STS-31 crew photo,
-// so registering her must not unblur the crew.
+// service. The group photo must not contain the portrait's person, so
+// registering the portrait must not unblur anyone in the group.
+const NAME = 'Alex';
 const status = (page: Page) => page.getByRole('status');
 const peopleTab = (page: Page) => page.getByRole('button', { name: /Registered people/ });
 
-async function requestRegistration(page: Page, name = 'Eileen') {
+test.beforeEach(async ({ page }) => {
+  test.skip(!portraitPath || !groupPath, MISSING_FACES);
+  await syntheticCamera(page, { wide: true, images: { portrait: dataUrl(portraitPath!), group: dataUrl(groupPath!) }, initialImage: 'portrait' });
+});
+
+async function requestRegistration(page: Page, name = NAME) {
   await page.goto('/');
   await peopleTab(page).click();
   await page.getByLabel('Name').fill(name);
-  await page.getByTestId('enroll-input').setInputFiles('tests/fixtures/astronaut.png');
+  await page.getByTestId('enroll-input').setInputFiles(portraitPath!);
   await expect(page.getByText(/Face samples \(1/)).toBeVisible({ timeout: 60000 });
   await page.getByRole('button', { name: 'Request consent' }).click();
   await expect(status(page)).toContainText(`Send ${name} their consent link`);
@@ -20,25 +26,29 @@ async function requestRegistration(page: Page, name = 'Eileen') {
   return page.getByLabel(`Consent link for ${name}`).inputValue();
 }
 
-async function portraitStatus(page: Page, expected: string) {
-  await page.getByRole('button', { name: 'Image', exact: true }).click();
-  await page.getByTestId('image-input').setInputFiles('tests/fixtures/astronaut.png');
-  await expect(status(page)).toContainText(expected);
+// Shows the portrait on the synthetic live camera and checks whether it is exempted.
+async function startPortraitCamera(page: Page, visible: boolean) {
+  await page.evaluate(() => { window.cameraTest.image = 'portrait'; });
+  await page.getByRole('button', { name: 'Live camera' }).click();
+  await page.getByRole('button', { name: 'Start camera', exact: true }).click();
+  await expect(status(page)).toContainText('1 face detected', { timeout: 60000 });
+  if (visible) await expect(status(page)).toContainText(`visible: ${NAME}`);
+  else await expect(status(page)).not.toContainText('visible');
 }
 
-test('a person approves, stays visible, and later revokes independently', async ({ page, context }, testInfo) => {
-  test.setTimeout(120000);
+test('a person approves, stays visible, and later revokes independently', async ({ page, context }) => {
+  test.setTimeout(180000);
   const external: string[] = [];
   context.on('request', request => { const url = new URL(request.url()); if (!['blob:', 'data:'].includes(url.protocol) && !url.hostname.match(/^(127\.0\.0\.1|localhost)$/)) external.push(request.url()); });
 
   await page.goto('/');
   await peopleTab(page).click();
-  await page.getByTestId('enroll-input').setInputFiles('tests/fixtures/crew.png');
+  await page.getByTestId('enroll-input').setInputFiles(groupPath!);
   await expect(page.getByRole('alert')).toContainText('More than one face');
   const link = await requestRegistration(page);
 
   // Pending registrations are never exempted.
-  await portraitStatus(page, '1 face blurred');
+  await startPortraitCamera(page, false);
 
   const consent = await context.newPage();
   await consent.goto(link);
@@ -50,31 +60,32 @@ test('a person approves, stays visible, and later revokes independently', async 
 
   // The service holds no name and no face data.
   const stored = await readFile('.data/registrations.json', 'utf8');
-  expect(stored).not.toContain('Eileen');
+  expect(stored).not.toContain(NAME);
   expect(stored).not.toMatch(/embedding/i);
 
   await peopleTab(page).click();
-  await expect(page.getByTestId('status-Eileen')).toHaveText('Approved', { timeout: 15000 });
-  await portraitStatus(page, '0 faces blurred · visible: Eileen');
-  const pending = page.waitForEvent('download'); await page.getByRole('link', { name: 'Download PNG' }).click();
-  const path = testInfo.outputPath('registered.png'); await (await pending).saveAs(path);
-  const output = await sharp(path).ensureAlpha().raw().toBuffer();
-  const original = await sharp('tests/fixtures/astronaut.png').ensureAlpha().raw().toBuffer();
-  let difference = 0, pixels = 0;
-  for (let y = 80; y < 170; y++) for (let x = 185; x < 265; x++) { const offset = (y * 512 + x) * 4; difference += Math.abs(original[offset] - output[offset]); pixels++; }
-  expect(difference / pixels).toBeLessThan(2);
+  await expect(page.getByTestId(`status-${NAME}`)).toHaveText('Approved', { timeout: 15000 });
+  await startPortraitCamera(page, true);
+  await page.getByRole('button', { name: 'Take snapshot' }).click();
+  await expect(page.getByRole('link', { name: 'Download PNG' })).toBeVisible();
+  expect((await snapshotDifference(page)).photo).toBeLessThan(0.5);
 
-  await page.getByTestId('image-input').setInputFiles('tests/fixtures/crew.png');
-  await expect(status(page)).toContainText('5 faces blurred');
+  // Other people stay blurred.
+  await page.evaluate(() => { window.cameraTest.image = 'group'; });
+  await expect(status(page)).toContainText(/([2-9]|\d\d+) faces detected/, { timeout: 30000 });
   await expect(status(page)).not.toContainText('visible');
+  await page.getByRole('button', { name: 'Stop camera' }).click();
 
   // Revocation from the person's own page, without the wearer's involvement.
   await consent.getByRole('button', { name: 'Revoke my registration' }).click();
   await expect(consent.getByTestId('registration-status')).toContainText('Ended');
   await peopleTab(page).click();
   await expect(page.getByRole('button', { name: 'Registered people (0)' })).toBeVisible({ timeout: 15000 });
-  await expect(status(page)).toContainText('Eileen’s registration ended');
-  await portraitStatus(page, '1 face blurred');
+  await expect(status(page)).toContainText(`${NAME}’s registration ended`);
+  await startPortraitCamera(page, false);
+  await page.getByRole('button', { name: 'Take snapshot' }).click();
+  await expect(page.getByRole('link', { name: 'Download PNG' })).toBeVisible();
+  expect((await snapshotDifference(page)).photo).toBeGreaterThan(BLURRED_PHOTO_DIFFERENCE);
   expect(external).toEqual([]);
 });
 
@@ -94,51 +105,31 @@ test('the wearer can withdraw a registration, and it persists across reloads unt
   await page.reload();
   await expect(page.getByRole('button', { name: 'Registered people (1)' })).toBeVisible();
   await peopleTab(page).click();
-  await page.getByRole('button', { name: 'Remove Eileen' }).click();
-  await expect(status(page)).toContainText('Eileen was removed');
+  await page.getByRole('button', { name: `Remove ${NAME}` }).click();
+  await expect(status(page)).toContainText(`${NAME} was removed`);
   const consent = await context.newPage();
   await consent.goto(link);
   await expect(consent.getByTestId('registration-status')).toContainText('Ended');
   await expect(consent.getByRole('button', { name: /Approve/ })).toHaveCount(0);
 });
 
-test('camera enrollment uses single-pass video detection on 16:9 streams without crop false positives', async ({ page }) => {
+test('camera enrollment captures a single-face sample from a 16:9 stream', async ({ page }) => {
   test.setTimeout(120000);
-  const crewBytes = await readFile('tests/fixtures/crew-original.jpg');
-  const crewUrl = `data:image/jpeg;base64,${crewBytes.toString('base64')}`;
-
-  await page.addInitScript(({ crewUrl }) => {
-    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
-      const image = new Image(); image.src = crewUrl; await image.decode();
-      // 1280x720 (16:9) single-person crop that triggers a false positive in IMAGE mode's 65% left crop.
-      const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720;
-      const context = canvas.getContext('2d')!;
-      const scale = 300 / 220;
-      const dw = 185 * scale, dh = 220 * scale;
-      const draw = () => {
-        context.fillStyle = '#334'; context.fillRect(0, 0, 1280, 720);
-        context.drawImage(image, 520, 380, 185, 220, (1280 - dw) / 2, (720 - dh) / 2, dw, dh);
-      };
-      draw();
-      const stream = canvas.captureStream(30);
-      const interval = setInterval(draw, 33);
-      const track = stream.getVideoTracks()[0]; const stop = track.stop.bind(track);
-      track.stop = () => { clearInterval(interval); stop(); };
-      return stream;
-    } });
-  }, { crewUrl });
-
   await page.goto('/');
   await peopleTab(page).click();
-  await page.getByTestId('enroll-input').setInputFiles('tests/fixtures/wide.png');
-  await expect(page.getByRole('alert')).toContainText('More than one face');
-  await page.getByLabel('Name').fill('Astronaut');
+  await page.getByLabel('Name').fill(NAME);
   await page.getByRole('button', { name: 'Use camera' }).click();
   await expect(page.getByRole('button', { name: 'Capture sample' })).toBeVisible();
   await page.getByRole('button', { name: 'Capture sample' }).click();
   await expect(page.getByText(/Face samples \(1/)).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // A frame with several people is rejected as a sample.
+  await page.evaluate(() => { window.cameraTest.image = 'group'; });
+  await page.getByRole('button', { name: 'Capture sample' }).click();
+  await expect(page.getByRole('alert')).toContainText('More than one face', { timeout: 60000 });
+
   await page.getByRole('button', { name: 'Request consent' }).click();
-  await expect(status(page)).toContainText('Send Astronaut their consent link');
-  await expect(page.getByTestId('status-Astronaut')).toHaveText('Waiting for approval');
+  await expect(status(page)).toContainText(`Send ${NAME} their consent link`);
+  await expect(page.getByTestId(`status-${NAME}`)).toHaveText('Waiting for approval');
 });

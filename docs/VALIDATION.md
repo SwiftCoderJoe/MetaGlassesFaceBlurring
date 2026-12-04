@@ -1,5 +1,7 @@
 # Meta Face Blurring validation
 
+> **Historical note (December 2026):** this is an internal development record. The NASA sample photos, annotations, and `npm run validate:vision` script it refers to have since been removed from the repository, as has the image-upload tab. See the top-level README for the current app.
+
 Updated November 20, 2026.
 
 ## Current verification

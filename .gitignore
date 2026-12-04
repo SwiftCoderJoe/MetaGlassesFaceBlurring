@@ -6,6 +6,10 @@ dist/
 public/wasm/
 public/vendor/
 
+# Local face photos for the real-model browser tests (see tests/fixtures/README.md).
+# Kept out of git so no one's face is committed by accident.
+tests/fixtures/faces/
+
 # Test and validation output
 test-results/
 playwright-report/

@@ -21,6 +21,6 @@ React and React DOM are Copyright (c) Meta Platforms, Inc. and affiliates, distr
 
 ## Sample images
 
-The Eileen Collins portrait and STS-31 crew photo are NASA imagery used as educational processing examples. Their sources, transformations, and attribution are in `tests/fixtures/README.md`. The portrait is identified as public domain by scikit-image. No NASA endorsement is implied.
+This repository contains no photos of people. The real-model browser tests use consenting sample photos supplied locally; see `tests/fixtures/README.md`.
 
 Development dependencies retain their own licenses in their packages and are installed using the pinned npm lockfile.

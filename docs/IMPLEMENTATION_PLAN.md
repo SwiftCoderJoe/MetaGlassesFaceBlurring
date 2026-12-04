@@ -1,5 +1,7 @@
 # Meta Face Blurring: web PoC implementation plan
 
+> **Historical note (December 2026):** this is an internal development record. The NASA sample photos, annotations, and `npm run validate:vision` script it refers to have since been removed from the repository, as has the image-upload tab. See the top-level README for the current app.
+
 Date: November 20, 2026  
 Status: Steps 1 and 2 implemented with saved vision smoke results. Step 3 camera workflow implemented with deterministic lifecycle tests; its browser and physical-camera acceptance gates remain pending. Source controls and camera metrics from step 4 are included. See [VALIDATION.md](./VALIDATION.md).
 
