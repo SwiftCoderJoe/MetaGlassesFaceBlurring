@@ -7,7 +7,7 @@ Status: Steps 1 and 2 implemented with saved vision smoke results. Step 3 camera
 
 Build a web app that detects human faces and blurs every detected face locally. For this PoC, "recognizing a face" means detecting its presence and location, without identifying the person.
 
-The source document, [Project Presentation.pdf](./Project%20Presentation.pdf), describes the longer-term goal on page 3: blur bystanders on the recording device while allowing registered friends and family to remain visible. It also asks about brief failures, recordings, reversibility, registration, and removal of registrations. These concerns inform the processing boundary and extension points below. The document's broader claims about law and AI training are project motivation, rather than assumptions this PoC will establish.
+The team's project presentation (not included in this repository) describes the longer-term goal on page 3: blur bystanders on the recording device while allowing registered friends and family to remain visible. It also asks about brief failures, recordings, reversibility, registration, and removal of registrations. These concerns inform the processing boundary and extension points below. The document's broader claims about law and AI training are project motivation, rather than assumptions this PoC will establish.
 
 At planning time, the workspace contained the three-page presentation and no application code or existing dependency constraints.
 
