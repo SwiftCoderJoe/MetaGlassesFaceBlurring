@@ -1,106 +1,142 @@
-# Face blurring PoC
+# Bystander face blurring for smart glasses
 
-A local image and camera proof of concept. Choose a JPEG, PNG, or WebP image, or start a camera, detect faces on your device, and download a PNG with the blur written into its pixels.
+**17-200 Ethics & Policy Issues in Computing: final project prototype**
 
-## Run locally
+Smart glasses such as Meta's Ray-Ban glasses can record the people around the wearer without their knowledge. Those bystanders never agreed to be filmed, shared online, or used as AI training data. This web app is a prototype of a fix we propose: **blur every face in the camera feed on the device itself, before the video is saved or shared**, so bystanders are protected by default. The wearer can register friends and family so they stay visible, but **only after that person gives consent** through their own link. They can revoke that consent later without asking the wearer. A laptop webcam stands in for the glasses' camera. All face detection and recognition runs locally in the browser, and no video or face data leaves the computer.
 
-Use Node.js 22.12 or newer and a current desktop Chrome browser.
+## Prerequisites
+
+| Requirement | Details |
+| --- | --- |
+| Operating system | macOS, Windows, or Linux. Verified on Linux. |
+| Browser | A current desktop **Google Chrome** (recommended) or Microsoft Edge. Firefox and Safari are not supported or tested. |
+| Node.js | **22.12 or newer** with npm. Check with `node -v`. Download from <https://nodejs.org/> (the LTS version is fine). |
+| Webcam | A built-in or USB webcam. |
+| Internet | Only for the install step. `npm ci` downloads about 200 MB of packages. The app runs offline afterwards. |
+| Git | To clone the repository. |
+
+## Install and run
 
 ```sh
+git clone https://github.com/SwiftCoderJoe/MetaGlassesFaceBlurring.git
+cd MetaGlassesFaceBlurring
 npm ci
 npm run dev
 ```
 
-Open the localhost URL printed by Vite, usually http://127.0.0.1:5173. Choose an image, drop one into the preview, or try a bundled NASA sample. The image is processed automatically. Download PNG becomes available after processing succeeds.
+`npm ci` installs the exact versions recorded in `package-lock.json`. It then runs a setup step that copies the face-detection runtime into `public/` and checks the bundled model files. It should finish with `Pinned model checksums verified; matching MediaPipe runtime copied.`
 
-For live capture, choose **Live camera**, select a camera, and click **Start camera**. Allow camera permission when prompted. The preview shows completed processed frames, with face count, processed FPS, and capture-to-preview latency. **Take snapshot** prepares a PNG from the processed preview; **Download PNG** saves it. Camera capture requests no audio. Stop, source changes, and errors clear both preview and download. Hiding the page releases the camera; returning starts a fresh processing session. Camera access requires localhost or HTTPS.
+`npm run dev` starts the app and prints a URL. Open **<http://127.0.0.1:5173>** in Chrome. If port 5173 is busy, Vite picks another port, so use whichever URL it prints. Leave this terminal running while you use the app. Press `Ctrl+C` to stop it.
 
-The input limit is 20 MB, 12 megapixels, and 8,192 pixels on either side. JPEG EXIF orientation is applied. Transparent inputs are flattened onto white, and export creates a fresh PNG without the original metadata. Your original file is unchanged. Animated formats beyond the first decoded frame are not a video-processing feature.
+> Open the app at `127.0.0.1` or `localhost`, exactly as printed. Browsers allow webcam access only on `localhost` or HTTPS pages, so a LAN address such as `192.168.x.x` will not work.
 
-## Registered people and consent
+## Demo walkthrough
 
-Open **Registered people**, enter a name, and add face samples from photos or the camera. Each sample must contain exactly one clear face. **Request consent** creates a *pending* registration and a consent link to send to that person. They stay blurred until they open the link and approve it.
+The demo takes about five minutes. A second person, or a photo of someone else on your phone, makes step 4 more convincing.
 
-The consent page (`consent.html`) stands in for the platform's own site. The person can approve or decline there, and later revoke from the same page without involving the wearer. Their browser creates the revocation secret, so the wearer never holds it. The wearer can also **Remove** someone at any time.
+### 1. Everyone is blurred by default
+1. The app opens on the **Live camera** tab. Click **Start camera**.
+2. When Chrome asks for camera permission, click **Allow**.
+3. The **Processed preview** shows your webcam with **your face blurred**, because no one is registered yet. The status line shows the number of faces detected, the frame rate, and the processing time per frame.
+4. Optional: hold up a phone showing a photo of another person. Their face is blurred too.
 
-This follows the local-cloud hybrid design. The simulated service at `/api/registrations` (`server/`, part of the Vite dev/preview server, saved to `.data/registrations.json`) stores only a registration ID, its status, timestamps, and hashes of the secrets. Names and face descriptors stay on the wearer's device in IndexedDB. The device syncs every 5 seconds. Revoked, declined, expired (pending for over 24 hours), and unknown registrations have their face data deleted from the device. If the device has not synced in the last 60 seconds, it exempts no one and blurs everyone until it reconnects.
+Only the processed frames are ever shown. The raw camera image is never displayed.
 
-Face descriptors are 128-number vectors from face-api's port of the dlib ResNet model. Matching uses a strict Euclidean threshold of 0.45, below the usual 0.6, because a false match would leave a non-consenting person visible. Unknown faces stay blurred, as do faces that are too small, lack eye keypoints, fail recognition, or exceed the per-frame budget of 4. A face that disappears briefly is blurred during the 150 ms retention period, even if it is registered. The recognition model loads only once someone is registered.
+### 2. Register a face
+1. Open the **Registered people** tab. The camera stops when you switch tabs.
+2. Type a **Name**, for example your own.
+3. Add face samples. Each sample must contain exactly one face, and three samples are recommended.
+   - Click **Use camera**, face the webcam, and click **Capture sample** three times, turning your head slightly between captures. Click **Stop camera** when done.
+   - Alternatively, click **Add photos** and choose photos that each show only this person's face.
+   - If a sample shows several people, it is rejected with "More than one face".
+4. Click **Request consent**. The person appears in the list as **Waiting for approval**, with a consent link.
 
-Demo limits: there are no accounts, so whoever holds the consent link can approve, including the wearer. A real platform would deliver the link to the person's verified account. Stored descriptors are not yet encrypted at rest. The static production build does not include the service; use `npm run dev` or `npm run preview`.
+At this point they are **still blurred**. Registration alone exempts no one.
 
-## Implemented milestones
+### 3. Give consent (as the registered person)
+In real life the person would receive this link on their own device. In this demo there are no accounts, so you play both roles.
 
-1. **Vision validation:** pinned MediaPipe Tasks Vision 1.2.3 and BlazeFace full-range model version 1; worker-based inference; CPU/GPU and IMAGE/VIDEO comparisons with real images and annotated face regions.
-2. **Local image workflow:** file selection and drop, face detection, padded Gaussian blur, processed preview, PNG download, orientation handling, cancellation, failure states, and resource cleanup.
-3. **Camera workflow implementation:** camera selection and permission handling, bounded frame capture, VIDEO-mode worker inference, matching immutable source pixels and detections, 150 ms geometric mask retention, processed-only snapshots, and cleanup on stop, switching, hidden pages, disconnects, and failures. Deterministic lifecycle checks pass; the new browser scenarios and physical-camera acceptance gate remain unverified in this environment.
+1. Click **Copy** next to the consent link, then paste it into a **new browser tab**.
+2. The consent page explains the request. Click **Approve: don't blur my face**.
+3. The page shows **Active** and saves a private revocation link in this browser.
+4. Back in the app tab, the person changes to **Approved** within about 5 seconds, because the app checks the registration service every 5 seconds.
 
-The app uses the CPU delegate with a 0.52 confidence threshold. Wide/tall photos with an aspect ratio of at least 1.65 receive two additional overlapping detection passes. Live camera frames use one full-frame detection pass at every aspect ratio, avoiding extra shifted crop candidates in the live result. Duplicate regions are merged conservatively, then expanded by 35% on each side. These choices require broader evaluation before production use; the photo settings came from the small smoke set.
+### 4. The registered face stays visible
+1. Go back to **Live camera** and click **Start camera**.
+2. **Your face is now unblurred**, and the status line shows `visible: <name>`.
+3. Anyone else who appears, or a photo of someone else on your phone, **is still blurred**.
+4. Optional: click **Take snapshot**, then **Download PNG**. This saves the processed frame, with blur applied, as an image file.
 
-Camera frames are scaled to fit within 1280 × 720 without upscaling. Only one frame is in flight, and new capture is scheduled after processing completes. Each frame produces one VIDEO-mode inference call. The photo-only crop recall aid is not used for live capture, so small or distant faces can have lower recall than in a wide photo. Active tracks smooth small box fluctuations and snap to larger movements instead of unioning historical positions; after a missed detection, the last box is retained for up to 150 ms. A newly entering face must still be detected. Inference or frame stalls stop capture after 5 seconds; model startup has a 30-second timeout.
+### 5. Revoke consent, or remove the person
+- **The registered person revokes:** on the consent tab, click **Revoke my registration**. Within about 5 seconds the app deletes that person's face data and blurs them again. The **Registered people** tab shows a message saying their registration ended. The wearer is not involved at any point.
+- **The wearer removes someone:** on the **Registered people** tab, click **Remove** next to a person.
+- **Declining:** if the person clicks **Decline** on the consent page instead of approving, the registration is deleted and they stay blurred.
 
-VIDEO-mode results in the saved vision report exercise repeated fixture frames and predate the change to one full-frame live inference. They include crop passes on wide/tall fixtures and do not validate the current live pass policy, live-camera accuracy, sustained performance, or the head-movement acceptance gate. See the validation report for the current verification boundary.
+### What the app demonstrates
+- **Privacy by default:** every detected face is blurred unless an approved registration matches it confidently.
+- **Consent before exemption:** a pending, declined, expired (over 24 hours old) or revoked registration never exempts anyone.
+- **Independent revocation:** the registered person can withdraw from their own page without the wearer's help.
+- **Data minimization:** names and face descriptors stay in the wearer's browser (IndexedDB). The simulated platform service stores only a random ID, the status, timestamps, and hashes of the secret links, in `.data/registrations.json`.
+- **Fail closed:** if the app cannot reach the registration service for 60 seconds, it exempts nobody and blurs everyone until it reconnects. Faces that fail recognition, are too small, or exceed 4 per frame stay blurred.
 
-## Validate
+## Sample data
+
+**This repository intentionally contains no photos of people**, and the demo needs none, since it uses your own webcam. To show that unknown faces stay blurred while a registered face stays visible, use a second person who agrees to take part, or a photo on your phone.
+
+The automated browser tests that exercise the real face models take optional local photos instead. See [tests/fixtures/README.md](tests/fixtures/README.md).
+
+## Running the tests (optional)
 
 ```sh
-npm test
-npm run test:e2e
-npm run build
+npm test            # unit tests (Vitest), about 1 second
+npm run build       # type-check and production build
+npm run test:e2e    # browser tests (Playwright); needs Google Chrome installed
 ```
 
-Unit tests cover mask retention, worker protocol validation/timeouts, camera permission cancellation, and pipeline failure/cleanup behavior in addition to image geometry and Gaussian blur. Browser tests use an installed Google Chrome and start/reuse the local Vite server. Image scenarios cover actual model inference, exported pixels, all five group-photo faces, the wider-scene path, orientation, errors, cancellation, no-face output, Gaussian fallback, network locality, and mobile layout.
+The browser tests use a simulated canvas "camera", so they never open your webcam. Without local face photos in `tests/fixtures/faces/`, **5 of the 14 browser tests are reported as skipped**. This is expected. Stop `npm run dev` first or leave it running; the tests reuse a server already running on port 5173. The registration tests write to `.data/registrations.json`.
 
-Camera browser scenarios use synthetic Canvas capture streams, including a portrait with the real model, plus deterministic worker failures. They exercise processed snapshots, camera switching, denial, late permission grants, hidden-page lifecycle, disconnects, timeout, and mobile layout. They request no physical webcam access. Run these tests before accepting camera support; this environment blocked both binding the local server port and launching Chrome, so these scenarios have been discovered and type-checked but have not been executed here.
+## Known limitations
 
-With the development server running in another terminal:
+- **It's a prototype on a laptop, not glasses.** Real glasses would need to do this processing in the device's own capture pipeline.
+- **Detection can miss faces**, especially small, distant, turned-away, partly covered, or poorly lit faces. A missed face is not blurred.
+- **Blur is not full anonymity.** Clothing, voice, location, and context can still identify someone.
+- **Recognition accuracy has not been measured** across many people, skin tones, lighting conditions, or angles. The match threshold is deliberately strict (a distance of 0.45 instead of the usual 0.6), so a registered person may sometimes stay blurred. We chose that over accidentally exposing a stranger.
+- **The consent step is simulated.** There are no accounts, so anyone holding the link can approve it, including the wearer. A real platform would send the link to the person's verified account.
+- **The face data stored in the browser is not encrypted.**
+- **The registration service only runs with `npm run dev` or `npm run preview`.** A static build alone (`dist/`) cannot register people.
+- The live camera is scaled to at most 1280 × 720 and runs face detection on the CPU, so frame rates depend on your computer.
 
-```sh
-npm run validate:vision
-```
+## Troubleshooting
 
-The vision check compares full/short-range models, CPU/GPU delegates, and IMAGE/VIDEO modes, writing `artifacts/vision-validation.json`. Its exit status is based on full-range CPU results: expected counts, annotated face matches at IoU >= 0.5, and at least 95% padded-mask coverage. Comparator configurations are reported even when they fail those targets. Warm timings use five runs after a warm-up; they exclude worker/model startup.
+| Problem | Fix |
+| --- | --- |
+| "Camera access was denied" | Click the camera icon or the site-settings icon in Chrome's address bar, allow the camera, and click **Start camera** again. On macOS, also check **System Settings → Privacy & Security → Camera** and allow Chrome. On Windows, check **Settings → Privacy & security → Camera**. |
+| "Camera capture requires localhost or HTTPS…" | Open the app at `http://127.0.0.1:5173` or `http://localhost:5173`, not a network IP address, and use Chrome or Edge. |
+| Camera doesn't start or shows nothing | Close other apps using the webcam (Zoom, Teams, FaceTime). If you have several cameras, pick one from the **Camera** dropdown. |
+| A face isn't detected or blurred | Improve the lighting, face the camera, and move closer. Small or distant faces are often missed. |
+| A registered person is still blurred | Check that they show **Approved**, not *Waiting for approval*, on the **Registered people** tab. Keep the `npm run dev` terminal running, because without the service the app blurs everyone. Face the camera in good light, or remove the person and register again with more samples. |
+| `npm ci` fails | Check `node -v` is 22.12 or newer. If the error mentions a checksum or a download, check your internet connection and run `npm ci` again. |
+| Start over with no registrations | Remove each person in the app. To reset everything, stop the server, delete the `.data/` folder, and clear this site's data in Chrome (**Site settings → Delete data**). |
 
-For an installed current Edge browser, optionally run:
-
-```sh
-TEST_EDGE=1 npm run test:e2e -- --project=edge
-```
-
-Saved vision results record Chrome 157 on an Apple M1 Pro. Current image regression and camera browser runs are blocked in this environment. Edge remains an optional test project; the earlier installed Edge 126 was older than the supported target. Safari has not been validated. Browser tests exercise the Gaussian fallback independently of native Canvas filter support.
-
-See [the validation report](docs/VALIDATION.md) and [the implementation plan](docs/IMPLEMENTATION_PLAN.md).
-
-## Architecture
+## How it works
 
 | Location | Responsibility |
 | --- | --- |
-| `src/sources/image.ts` | Local decoding, input limits, EXIF orientation |
-| `src/sources/camera.ts` | Video-only camera acquisition, late-grant cancellation, source release |
-| `src/vision/` | Typed worker adapter and normalized face-region contracts |
-| `public/vision-worker.js` | Classic worker, MediaPipe model lifecycle, overlapping crops, conservative duplicate merging |
-| `src/policies/IdentityPolicy.ts` | Blur everyone, or blur everyone except confident matches to registered people |
-| `src/identity/` | Aligned face crops, descriptors, matching, on-device registry with status sync, enrollment samples, service client |
+| `src/app/` | The two tabs (**Live camera**, **Registered people**) and the app shell |
+| `src/pipeline/CameraPipeline.ts` | Captures frames (one at a time), runs detection and identity checks, and draws the blurred result |
+| `public/vision-worker.js`, `src/vision/` | Face detection with Google's MediaPipe BlazeFace model, in a Web Worker |
+| `src/identity/`, `src/policies/IdentityPolicy.ts` | Face descriptors (face-api's dlib ResNet model), matching, and the on-device registry that syncs registration status |
+| `src/tracking/MaskTracker.ts` | Keeps a face blurred for 150 ms if detection briefly misses it, to reduce flicker |
+| `src/rendering/` | Padded blur regions, with a Gaussian fallback when the browser's canvas blur is unavailable |
 | `src/consent/`, `consent.html` | The registered person's approve / decline / revoke page |
-| `server/` | Simulated registration service (IDs, statuses, secret hashes only) and its Vite middleware |
-| `src/tracking/MaskTracker.ts` | Temporary geometric association and 150 ms retention of the latest box; links masks to the current detection so identity decisions apply per frame |
-| `src/rendering/` | Padded geometry, pixel-tested native blur, bounded separable Gaussian fallback, PNG encoding |
-| `src/pipeline/processImage.ts` | Own immutable source pixels, cancellation, matching detection results, cleanup |
-| `src/pipeline/CameraPipeline.ts` | One frame in flight, immutable snapshots, matched inference/rendering, failure cleanup, processed snapshots |
-| `src/app/` | Image/camera source controls, processed-only previews, status, downloads |
+| `server/` | The simulated registration service, served by the Vite dev/preview server at `/api/registrations` |
+| `scripts/prepare-assets.mjs` | Runs after `npm ci`. Copies the MediaPipe runtime and verifies the model checksums. |
 
-The classic worker is intentional: the MediaPipe WASM loader uses `importScripts`. The runtime, WASM, and models are served from the app's own origin. `npm ci` runs `scripts/prepare-assets.mjs`, verifies model SHA-256 values, and copies the matching pinned runtime. Models are included; they are downloaded from versioned URLs only when missing. Provenance is in `public/models/manifest.json`.
+Faces are detected at a 0.52 confidence threshold, and each blur box is expanded by 35% on every side. Models are served from the app itself; there are no API keys, accounts, external fonts or telemetry. The model sources and licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `public/models/manifest.json`. Internal development notes are in [docs/](docs/). They are historical and may describe features that have since been removed.
 
-No inference service, account, API key, database, telemetry, or external font is required. The app keeps raw pixels transiently in memory; no image is uploaded or written to browser persistence. Preview and download both use the encoded processed output. Changing or clearing the source invalidates prior work. Invalid input or failed inference disables output rather than falling back to the original.
+## Team
 
-## Limits
-
-Registration uses face recognition, but it has only been checked on the bundled samples, where registering a portrait leaves the five-person crew photo blurred. Real accuracy across people, lighting, and angles has not been measured, and neither has the frame-rate cost on the live camera. Detection can miss faces, especially small, obscured, rotated, or distant faces. Blur does not guarantee anonymity; clothing, context, names, and other details remain visible. Review every result before sharing.
-
-The smoke set contains two real source photos, a wider-scene derivative, and a uniform no-face control. Its successful results are not an independent accuracy benchmark or the 30-image evaluation planned for milestone 5.
-
-The future glasses path requires native capture/rendering adapters. A phone companion processing frames from Meta's toolkit is distinct from processing inside the glasses before raw data leaves them.
-
-## Assets and licensing
-
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Model and runtime license text is served under `public/licenses/`; sample origins and manual annotations are documented in `tests/fixtures/README.md`.
+- Saransh Agrawal
+- Samriddhi Bhardwaj
+- Joe Cardenas
+- Karen Wu
